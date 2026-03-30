@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snakes and Ladders</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #eee;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  h1 {
+    font-size: 2rem;
+    margin-bottom: 16px;
+    background: linear-gradient(90deg, #e94560, #f5a623);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  #setup, #game {
+    width: 100%;
+    max-width: 900px;
+  }
+
+  /* SETUP */
+  #setup {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 32px;
+    text-align: center;
+  }
+  #setup h2 { margin-bottom: 20px; color: #f5a623; }
+  #setup label { display: block; margin: 8px 0 4px; text-align: left; font-size: 0.9rem; color: #aaa; }
+  #setup input {
+    width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid #334;
+    background: #0f3460; color: #eee; font-size: 1rem;
+  }
+  #player-names { margin: 16px 0; }
+  #player-count-row { margin-bottom: 16px; }
+  #player-count-row select {
+    padding: 8px 12px; border-radius: 6px; border: 1px solid #334;
+    background: #0f3460; color: #eee; font-size: 1rem; margin-left: 8px;
+  }
+  button {
+    cursor: pointer; border: none; border-radius: 8px;
+    font-size: 1rem; padding: 10px 28px; transition: opacity 0.15s;
+  }
+  button:hover { opacity: 0.85; }
+  #start-btn {
+    background: linear-gradient(90deg, #e94560, #f5a623);
+    color: #fff; font-size: 1.1rem; margin-top: 20px; padding: 12px 40px;
+  }
+
+  /* GAME LAYOUT */
+  #game { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+
+  /* BOARD */
+  #board-wrap {
+    flex: 1 1 480px;
+    background: #16213e;
+    border-radius: 12px;
+    padding: 12px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 2px;
+    position: relative;
+  }
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.6rem;
+    font-weight: 600;
+    position: relative;
+    background: #0f3460;
+    border: 1px solid #1a1a4e;
+    min-width: 0;
+  }
+  .cell.snake-head { background: #5c1a1a; border-color: #e94560; }
+  .cell.ladder-base { background: #1a4a1a; border-color: #4caf50; }
+  .cell.highlight { outline: 2px solid #f5a623; }
+  .cell-num {
+    font-size: 0.55rem;
+    color: #667;
+    line-height: 1;
+  }
+  .cell.snake-head .cell-num { color: #e94560; }
+  .cell.ladder-base .cell-num { color: #4caf50; }
+  .tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    justify-content: center;
+  }
+  .token {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.5);
+    font-size: 0.5rem;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 2px #000;
+  }
+  .cell-icon { font-size: 0.85rem; line-height: 1; }
+
+  /* SVG overlay for snakes & ladders */
+  #board-svg {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  /* SIDEBAR */
+  #sidebar {
+    flex: 0 0 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  #players-panel {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  #players-panel h3 { margin-bottom: 12px; color: #f5a623; font-size: 0.95rem; }
+  .player-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 8px; margin-bottom: 6px;
+    background: #0f3460;
+    transition: background 0.2s;
+  }
+  .player-row.active { background: #1a3a6e; border: 1px solid #f5a623; }
+  .player-dot {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.4);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.6rem; font-weight: 900; color: #fff;
+  }
+  .player-info { flex: 1; }
+  .player-name { font-size: 0.85rem; font-weight: 600; }
+  .player-pos { font-size: 0.75rem; color: #aaa; }
+
+  #dice-panel {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 16px;
+    text-align: center;
+  }
+  #dice-panel h3 { margin-bottom: 12px; color: #f5a623; font-size: 0.95rem; }
+  #dice {
+    font-size: 3.5rem;
+    line-height: 1;
+    margin: 8px 0;
+    transition: transform 0.1s;
+    user-select: none;
+  }
+  #roll-btn {
+    background: linear-gradient(90deg, #e94560, #f5a623);
+    color: #fff;
+    width: 100%;
+  }
+  #roll-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  #log-panel {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 16px;
+    flex: 1;
+  }
+  #log-panel h3 { margin-bottom: 8px; color: #f5a623; font-size: 0.95rem; }
+  #log {
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    color: #ccc;
+  }
+  #log .entry { padding: 2px 0; border-bottom: 1px solid #1a2040; }
+  #log .entry.snake { color: #e94560; }
+  #log .entry.ladder { color: #4caf50; }
+  #log .entry.win { color: #f5a623; font-weight: 700; }
+
+  #winner-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+  }
+  #winner-overlay.show { display: flex; }
+  #winner-box {
+    background: #16213e;
+    border-radius: 16px;
+    padding: 40px 60px;
+    text-align: center;
+    border: 2px solid #f5a623;
+  }
+  #winner-box h2 { font-size: 2rem; color: #f5a623; margin-bottom: 8px; }
+  #winner-box p { color: #ccc; margin-bottom: 20px; }
+  #play-again-btn {
+    background: linear-gradient(90deg, #e94560, #f5a623);
+    color: #fff; font-size: 1rem;
+  }
+
+  #current-turn {
+    text-align: center;
+    font-size: 0.85rem;
+    color: #aaa;
+    margin-bottom: 8px;
+  }
+
+  @media (max-width: 600px) {
+    #game { flex-direction: column; }
+    #sidebar { flex: 1 1 auto; width: 100%; }
+    .token { width: 10px; height: 10px; font-size: 0.4rem; }
+    .cell-num { font-size: 0.45rem; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Snakes & Ladders</h1>
+
+<!-- SETUP SCREEN -->
+<div id="setup">
+  <h2>Game Setup</h2>
+  <div id="player-count-row">
+    <label style="display:inline">Number of players:</label>
+    <select id="num-players">
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+    </select>
+  </div>
+  <div id="player-names"></div>
+  <button id="start-btn">Start Game</button>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game" style="display:none">
+  <div id="board-wrap">
+    <div id="board" style="position:relative">
+      <svg id="board-svg" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+  <div id="sidebar">
+    <div id="players-panel">
+      <h3>Players</h3>
+      <div id="player-list"></div>
+    </div>
+    <div id="dice-panel">
+      <h3>Your Turn</h3>
+      <div id="current-turn"></div>
+      <div id="dice">&#x2680;</div>
+      <button id="roll-btn">Roll Dice</button>
+    </div>
+    <div id="log-panel">
+      <h3>Game Log</h3>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<!-- WINNER OVERLAY -->
+<div id="winner-overlay">
+  <div id="winner-box">
+    <h2 id="winner-name"></h2>
+    <p>reached square 100 and wins!</p>
+    <button id="play-again-btn">Play Again</button>
+  </div>
+</div>
+
+<script>
+const SNAKES = {16:6, 47:26, 49:11, 56:53, 62:19, 64:60, 87:24, 93:73, 95:75, 99:78};
+const LADDERS = {1:38, 4:14, 9:31, 20:38, 28:84, 40:59, 51:67, 63:81, 71:91};
+const PLAYER_COLORS = ['#e94560','#4fc3f7','#aed581','#ffb74d'];
+const DICE_FACES = ['','&#x2680;','&#x2681;','&#x2682;','&#x2683;','&#x2684;','&#x2685;'];
+
+let players = [];
+let positions = [];
+let current = 0;
+let rolling = false;
+
+// Setup
+const numSelect = document.getElementById('num-players');
+const playerNamesDiv = document.getElementById('player-names');
+
+function renderNameInputs() {
+  const n = parseInt(numSelect.value);
+  playerNamesDiv.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const label = document.createElement('label');
+    label.textContent = `Player ${i+1} name:`;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = `Player ${i+1}`;
+    input.id = `pname-${i}`;
+    input.style.borderLeft = `4px solid ${PLAYER_COLORS[i]}`;
+    playerNamesDiv.appendChild(label);
+    playerNamesDiv.appendChild(input);
+  }
+}
+
+numSelect.addEventListener('change', renderNameInputs);
+renderNameInputs();
+
+document.getElementById('start-btn').addEventListener('click', () => {
+  const n = parseInt(numSelect.value);
+  players = [];
+  for (let i = 0; i < n; i++) {
+    const v = document.getElementById(`pname-${i}`).value.trim();
+    players.push(v || `Player ${i+1}`);
+  }
+  positions = new Array(n).fill(0);
+  current = 0;
+  rolling = false;
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('game').style.display = 'flex';
+  buildBoard();
+  renderPlayerList();
+  updateTurnLabel();
+  addLog('Game started! Good luck!', '');
+});
+
+document.getElementById('play-again-btn').addEventListener('click', () => {
+  document.getElementById('winner-overlay').classList.remove('show');
+  document.getElementById('game').style.display = 'none';
+  document.getElementById('setup').style.display = '';
+  document.getElementById('log').innerHTML = '';
+});
+
+// Board
+function squareToCell(sq) {
+  // sq 1-100, returns {row, col} in grid (row 0 = top = squares 91-100)
+  const row = Math.floor((sq - 1) / 10); // 0 = squares 1-10 (bottom visual row 9)
+  const col = (sq - 1) % 10;
+  // visual row 9 = logical row 0 (bottom), visual row 0 = logical row 9 (top)
+  const visualRow = 9 - row;
+  // snake pattern: even logical rows go left-to-right, odd go right-to-left
+  const visualCol = (row % 2 === 0) ? col : 9 - col;
+  return { visualRow, visualCol };
+}
+
+function cellCenter(sq) {
+  // returns percentage x,y center of a cell for SVG overlay
+  const { visualRow, visualCol } = squareToCell(sq);
+  const x = (visualCol + 0.5) * 10;
+  const y = (visualRow + 0.5) * 10;
+  return { x, y };
+}
+
+function buildBoard() {
+  const board = document.getElementById('board');
+  // Remove old cells but keep svg
+  [...board.children].forEach(c => { if (c.id !== 'board-svg') c.remove(); });
+
+  // Build 100 cells
+  const cells = new Array(100);
+  for (let sq = 1; sq <= 100; sq++) {
+    const { visualRow, visualCol } = squareToCell(sq);
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.id = `cell-${sq}`;
+    cell.style.gridRow = visualRow + 1;
+    cell.style.gridColumn = visualCol + 1;
+
+    const numEl = document.createElement('div');
+    numEl.className = 'cell-num';
+    numEl.textContent = sq;
+    cell.appendChild(numEl);
+
+    if (SNAKES[sq]) {
+      cell.classList.add('snake-head');
+      const icon = document.createElement('div');
+      icon.className = 'cell-icon';
+      icon.textContent = '🐍';
+      cell.appendChild(icon);
+    } else if (LADDERS[sq]) {
+      cell.classList.add('ladder-base');
+      const icon = document.createElement('div');
+      icon.className = 'cell-icon';
+      icon.textContent = '🪜';
+      cell.appendChild(icon);
+    }
+
+    const tokens = document.createElement('div');
+    tokens.className = 'tokens';
+    tokens.id = `tokens-${sq}`;
+    cell.appendChild(tokens);
+
+    board.appendChild(cell);
+  }
+
+  drawLines();
+  renderTokens();
+}
+
+function drawLines() {
+  const svg = document.getElementById('board-svg');
+  svg.innerHTML = '';
+
+  // Draw snake lines (red, wavy via quadratic bezier)
+  for (const [head, tail] of Object.entries(SNAKES)) {
+    const from = cellCenter(parseInt(head));
+    const to = cellCenter(parseInt(tail));
+    const mx = (from.x + to.x) / 2 + (Math.random() * 6 - 3);
+    const my = (from.y + to.y) / 2 + (Math.random() * 6 - 3);
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', `M${from.x},${from.y} Q${mx},${my} ${to.x},${to.y}`);
+    path.setAttribute('stroke', '#e94560');
+    path.setAttribute('stroke-width', '0.8');
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke-dasharray', '1.5,0.8');
+    path.setAttribute('opacity', '0.6');
+    svg.appendChild(path);
+  }
+
+  // Draw ladder lines (green)
+  for (const [base, top] of Object.entries(LADDERS)) {
+    const from = cellCenter(parseInt(base));
+    const to = cellCenter(parseInt(top));
+    const path = document.createElementNS('http://www.w3.org/2000/svg','line');
+    path.setAttribute('x1', from.x); path.setAttribute('y1', from.y);
+    path.setAttribute('x2', to.x);   path.setAttribute('y2', to.y);
+    path.setAttribute('stroke', '#4caf50');
+    path.setAttribute('stroke-width', '0.8');
+    path.setAttribute('opacity', '0.6');
+    svg.appendChild(path);
+  }
+}
+
+function renderTokens() {
+  // Clear all token containers
+  document.querySelectorAll('.tokens').forEach(t => t.innerHTML = '');
+  // Place each player
+  for (let i = 0; i < players.length; i++) {
+    const sq = positions[i];
+    const containerId = sq === 0 ? null : `tokens-${sq}`;
+    if (!containerId) continue;
+    const container = document.getElementById(containerId);
+    if (!container) continue;
+    const tok = document.createElement('div');
+    tok.className = 'token';
+    tok.style.background = PLAYER_COLORS[i];
+    tok.textContent = i + 1;
+    container.appendChild(tok);
+  }
+}
+
+function renderPlayerList() {
+  const list = document.getElementById('player-list');
+  list.innerHTML = '';
+  for (let i = 0; i < players.length; i++) {
+    const row = document.createElement('div');
+    row.className = 'player-row' + (i === current ? ' active' : '');
+    row.id = `prow-${i}`;
+
+    const dot = document.createElement('div');
+    dot.className = 'player-dot';
+    dot.style.background = PLAYER_COLORS[i];
+    dot.textContent = i + 1;
+
+    const info = document.createElement('div');
+    info.className = 'player-info';
+    info.innerHTML = `<div class="player-name">${players[i]}</div>
+      <div class="player-pos">${positions[i] === 0 ? 'Start' : 'Square ' + positions[i]}</div>`;
+
+    row.appendChild(dot);
+    row.appendChild(info);
+    list.appendChild(row);
+  }
+}
+
+function updateTurnLabel() {
+  document.getElementById('current-turn').textContent = `${players[current]}'s turn`;
+  document.getElementById('current-turn').style.color = PLAYER_COLORS[current];
+}
+
+function addLog(msg, type) {
+  const log = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = 'entry' + (type ? ' ' + type : '');
+  entry.textContent = msg;
+  log.prepend(entry);
+}
+
+// Dice roll
+document.getElementById('roll-btn').addEventListener('click', doRoll);
+
+function doRoll() {
+  if (rolling) return;
+  rolling = true;
+  document.getElementById('roll-btn').disabled = true;
+
+  // Animate dice
+  let ticks = 0;
+  const maxTicks = 12;
+  const interval = setInterval(() => {
+    const face = 1 + Math.floor(Math.random() * 6);
+    document.getElementById('dice').innerHTML = DICE_FACES[face];
+    ticks++;
+    if (ticks >= maxTicks) {
+      clearInterval(interval);
+      const roll = 1 + Math.floor(Math.random() * 6);
+      document.getElementById('dice').innerHTML = DICE_FACES[roll];
+      applyRoll(roll);
+    }
+  }, 60);
+}
+
+function applyRoll(roll) {
+  const oldPos = positions[current];
+  let raw = oldPos + roll;
+  let newPos = raw;
+  let msg = '';
+
+  if (raw > 100) {
+    newPos = 100 - (raw - 100);
+    msg = `${players[current]} rolled ${roll}: ${oldPos || 'start'} → bounced back to ${newPos}`;
+    addLog(msg, '');
+  } else {
+    newPos = raw;
+    msg = `${players[current]} rolled ${roll}: ${oldPos || 'start'} → ${newPos}`;
+
+    if (SNAKES[newPos]) {
+      const dest = SNAKES[newPos];
+      addLog(msg, '');
+      addLog(`  🐍 Snake! ${newPos} → ${dest}`, 'snake');
+      newPos = dest;
+    } else if (LADDERS[newPos]) {
+      const dest = LADDERS[newPos];
+      addLog(msg, '');
+      addLog(`  🪜 Ladder! ${newPos} → ${dest}`, 'ladder');
+      newPos = dest;
+    } else {
+      addLog(msg, '');
+    }
+  }
+
+  positions[current] = newPos;
+
+  // Highlight destination cell
+  document.querySelectorAll('.cell.highlight').forEach(c => c.classList.remove('highlight'));
+  if (newPos > 0) {
+    const cell = document.getElementById(`cell-${newPos}`);
+    if (cell) cell.classList.add('highlight');
+  }
+
+  renderTokens();
+  renderPlayerList();
+
+  if (newPos === 100) {
+    addLog(`🏆 ${players[current]} wins!`, 'win');
+    document.getElementById('winner-name').textContent = `${players[current]} wins!`;
+    setTimeout(() => document.getElementById('winner-overlay').classList.add('show'), 600);
+    rolling = false;
+    return;
+  }
+
+  current = (current + 1) % players.length;
+  updateTurnLabel();
+  renderPlayerList();
+  rolling = false;
+  document.getElementById('roll-btn').disabled = false;
+}
+</script>
+</body>
+</html>
